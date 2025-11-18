@@ -6,6 +6,24 @@ import (
 	"time"
 )
 
+// ----------------------------------------------------------------------
+// code created to allow mocking time passing
+// ----------------------------------------------------------------------
+
+// TimeProvider allows injecting time for testing
+type TimeProvider interface {
+	Now() time.Time
+}
+
+// RealTimeProvider uses actual system time
+type RealTimeProvider struct{}
+
+func (r *RealTimeProvider) Now() time.Time {
+	return time.Now()
+}
+
+// ----------------------------------------------------------------------
+
 // NotificationSender is the interface used to send notifications. The function
 // responsible to send the email notifications must satisfy this interface.
 type NotificationSender interface {
@@ -24,17 +42,23 @@ type RateLimitRules struct {
 }
 
 type NotificationService struct {
-	sender  NotificationSender
-	rules   map[string]RateLimitRules // key: notificationType
-	buckets map[string]*TokenBucket   // key: "userID:notificationType"
-	mu      sync.RWMutex              // Thread-safe access
+	sender       NotificationSender
+	rules        map[string]RateLimitRules // key: notificationType
+	buckets      map[string]*TokenBucket   // key: "userID:notificationType"
+	timeProvider TimeProvider              // For testable time
+	mu           sync.RWMutex              // Thread-safe access
 }
 
 func NewNotificationService(sender NotificationSender, rules map[string]RateLimitRules) *NotificationService {
+	return NewNotificationServiceWithTimeProvider(sender, rules, &RealTimeProvider{})
+}
+
+func NewNotificationServiceWithTimeProvider(sender NotificationSender, rules map[string]RateLimitRules, timeProvider TimeProvider) *NotificationService {
 	return &NotificationService{
-		sender:  sender,
-		rules:   rules,
-		buckets: make(map[string]*TokenBucket),
+		sender:       sender,
+		rules:        rules,
+		buckets:      make(map[string]*TokenBucket),
+		timeProvider: timeProvider,
 	}
 }
 
@@ -70,7 +94,7 @@ func (ns *NotificationService) isAllowedToSend(payload NotificationPayload) bool
 func (ns *NotificationService) getOrCreateBucket(key string, rule RateLimitRules) *TokenBucket {
 	bucket := ns.buckets[key]
 	if bucket == nil {
-		bucket = NewTokenBucket(rule.MaxCount)
+		bucket = newTokenBucketWithTimeProvider(rule.MaxCount, ns.timeProvider)
 		ns.buckets[key] = bucket
 	}
 	return bucket

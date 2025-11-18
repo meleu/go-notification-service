@@ -13,6 +13,19 @@ func (s *SpySender) Send(payload NotificationPayload) {
 	s.Calls++
 }
 
+// MockTimeProvider allows manual control of time for testing
+type MockTimeProvider struct {
+	currentTime time.Time
+}
+
+func (m *MockTimeProvider) Now() time.Time {
+	return m.currentTime
+}
+
+func (m *MockTimeProvider) Advance(duration time.Duration) {
+	m.currentTime = m.currentTime.Add(duration)
+}
+
 type NotificationTest struct {
 	testName     string
 	payloads     []NotificationPayload
@@ -94,4 +107,45 @@ func assertNotifications(t testing.TB, nt NotificationTest) {
 	if gotRejected != nt.wantRejected {
 		t.Errorf("expected %d rejected, got %d", nt.wantRejected, gotRejected)
 	}
+}
+
+func TestStatusRateLimitWithTimeAdvancement(t *testing.T) {
+	t.Run(
+		"Status rule: 2 notifications per minute. Try 4 notifications, only the first 2 succeed. A 5th one comes after a minute and succeeds",
+		func(t *testing.T) {
+			// Setup
+			sender := &SpySender{}
+			mockTime := &MockTimeProvider{currentTime: time.Now()}
+			rules := map[string]RateLimitRules{
+				"status": {2, 1 * time.Minute},
+			}
+			service := NewNotificationServiceWithTimeProvider(sender, rules, mockTime)
+
+			// Test initial burst
+			payloads := []NotificationPayload{
+				{"status", 123, "status update 1"},
+				{"status", 123, "status update 2"},
+				{"status", 123, "status update 3"},
+				{"status", 123, "status update 4"},
+			}
+
+			for _, payload := range payloads {
+				service.Notify(payload)
+				// no assertions of sent/rejected notifications because
+				// such behavior is already validated in other tests.
+			}
+
+			// Advance time by 1 minute
+			mockTime.Advance(1 * time.Minute)
+
+			// Send a new notification - should succeed
+			err := service.Notify(NotificationPayload{"status", 123, "status update 5"})
+			if err != nil {
+				t.Errorf("expected the new notification to succeed after 1 minute, but got error: %v", err)
+			}
+			if sender.Calls != 3 {
+				t.Errorf("expected 3 total send calls, got %d", sender.Calls)
+			}
+		},
+	)
 }
