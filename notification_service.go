@@ -36,11 +36,23 @@ type NotificationPayload struct {
 	Message          string
 }
 
+// RateLimitRule defines rate limiting constraints.
+// It specifies the maximum number of notifications (MaxCount) that can be sent
+// within a sliding time window (WindowDuration).
+// Example: `MaxCount=2` and `WindowDuration=1*time.Minute` allows at
+// most 2 notifications per minute.
 type RateLimitRule struct {
 	MaxCount       int
 	WindowDuration time.Duration
 }
 
+// NotificationService manages the sending of notifications with rate
+// limiting protection. It enforces rate limits per notification type and
+// per user, ensuring recipients don't receive too many notifications in a
+// given time window.
+// The service uses a token bucket algorithm to track and enforce rate limits
+// for each unique (userID, notificationType) pair.
+// All operations are thread-safe.
 type NotificationService struct {
 	sender       NotificationSender
 	rules        map[string]RateLimitRule // key: notificationType
