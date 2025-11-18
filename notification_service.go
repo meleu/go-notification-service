@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+// NotificationSender is the interface used to send notifications. The function
+// responsible to send the email notifications must satisfy this interface.
 type NotificationSender interface {
 	Send(NotificationPayload)
 }
@@ -21,18 +23,10 @@ type RateLimitRules struct {
 	WindowDuration time.Duration
 }
 
-// tokenBucket holds the state for one user+notification type combination
-type tokenBucket struct {
-	tokens     float64   // Current tokens available
-	lastRefill time.Time // Last time we calculated tokens
-}
-
-// ----------------------------------------------------------------------
-
 type NotificationService struct {
 	sender  NotificationSender
 	rules   map[string]RateLimitRules // key: notificationType
-	buckets map[string]*tokenBucket   // key: "userID:notificationType"
+	buckets map[string]*TokenBucket   // key: "userID:notificationType"
 	mu      sync.RWMutex              // Thread-safe access
 }
 
@@ -40,66 +34,44 @@ func NewNotificationService(sender NotificationSender, rules map[string]RateLimi
 	return &NotificationService{
 		sender:  sender,
 		rules:   rules,
-		buckets: make(map[string]*tokenBucket),
+		buckets: make(map[string]*TokenBucket),
 	}
 }
 
 func (ns *NotificationService) Notify(payload NotificationPayload) error {
-	if ns.isAllowedToSend(payload) {
-		ns.sender.Send(payload)
-		return nil
-	} else {
+	if !ns.isAllowedToSend(payload) {
 		return fmt.Errorf(
 			"rate limit exceeded for %d:%s notifications",
-			payload.UserID,
-			payload.NotificationType,
+			payload.UserID, payload.NotificationType,
 		)
 	}
+
+	ns.sender.Send(payload)
+	return nil
 }
 
 func (ns *NotificationService) isAllowedToSend(payload NotificationPayload) bool {
-	// Find rate limit rule for this notification type
+	// get rate limit rule for this notification type
 	rule, exists := ns.rules[payload.NotificationType]
-	if !exists {
-		// no rule, then allow the notification
+	if !exists { // no rule, then allow the notification
 		return true
 	}
-
-	key := fmt.Sprintf("%d:%s", payload.UserID, payload.NotificationType)
-	now := time.Now()
 
 	ns.mu.Lock()
 	defer ns.mu.Unlock()
 
+	bucketKey := fmt.Sprintf("%d:%s", payload.UserID, payload.NotificationType)
+	bucket := ns.getOrCreateBucket(bucketKey, rule)
+	bucket.refill(rule.MaxCount, rule.WindowDuration)
+	return bucket.consume()
+}
+
+// getOrCreateBucket retrieves an existing bucket or creates a new one with full capacity
+func (ns *NotificationService) getOrCreateBucket(key string, rule RateLimitRules) *TokenBucket {
 	bucket := ns.buckets[key]
 	if bucket == nil {
-		// First notification - create bucket with full capacity
-		bucket = &tokenBucket{
-			tokens:     float64(rule.MaxCount),
-			lastRefill: now,
-		}
+		bucket = NewTokenBucket(rule.MaxCount)
 		ns.buckets[key] = bucket
 	}
-
-	// Calculate refill rate: MaxCount tokens per WindowDuration
-	refillRate := float64(rule.MaxCount) / rule.WindowDuration.Seconds()
-
-	// Refill tokens based on elapsed time
-	elapsed := now.Sub(bucket.lastRefill).Seconds()
-	bucket.tokens += elapsed * refillRate
-
-	// Cap at maximum capacity
-	if bucket.tokens > float64(rule.MaxCount) {
-		bucket.tokens = float64(rule.MaxCount)
-	}
-
-	bucket.lastRefill = now
-
-	// Check if we have tokens available
-	if bucket.tokens >= 1.0 {
-		bucket.tokens -= 1.0 // Consume one token
-		return true
-	}
-
-	return false // Rate limited
+	return bucket
 }
