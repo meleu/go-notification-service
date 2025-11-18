@@ -36,24 +36,24 @@ type NotificationPayload struct {
 	Message          string
 }
 
-type RateLimitRules struct {
+type RateLimitRule struct {
 	MaxCount       int
 	WindowDuration time.Duration
 }
 
 type NotificationService struct {
 	sender       NotificationSender
-	rules        map[string]RateLimitRules // key: notificationType
-	buckets      map[string]*TokenBucket   // key: "userID:notificationType"
-	timeProvider TimeProvider              // For testable time
-	mu           sync.RWMutex              // Thread-safe access
+	rules        map[string]RateLimitRule // key: notificationType
+	buckets      map[string]*TokenBucket  // key: "userID:notificationType"
+	timeProvider TimeProvider             // For testable time
+	mu           sync.RWMutex             // Thread-safe access
 }
 
-func NewNotificationService(sender NotificationSender, rules map[string]RateLimitRules) *NotificationService {
+func NewNotificationService(sender NotificationSender, rules map[string]RateLimitRule) *NotificationService {
 	return NewNotificationServiceWithTimeProvider(sender, rules, &RealTimeProvider{})
 }
 
-func NewNotificationServiceWithTimeProvider(sender NotificationSender, rules map[string]RateLimitRules, timeProvider TimeProvider) *NotificationService {
+func NewNotificationServiceWithTimeProvider(sender NotificationSender, rules map[string]RateLimitRule, timeProvider TimeProvider) *NotificationService {
 	return &NotificationService{
 		sender:       sender,
 		rules:        rules,
@@ -91,7 +91,7 @@ func (ns *NotificationService) isAllowedToSend(payload NotificationPayload) bool
 }
 
 // getOrCreateBucket retrieves an existing bucket or creates a new one with full capacity
-func (ns *NotificationService) getOrCreateBucket(key string, rule RateLimitRules) *TokenBucket {
+func (ns *NotificationService) getOrCreateBucket(key string, rule RateLimitRule) *TokenBucket {
 	bucket := ns.buckets[key]
 	if bucket == nil {
 		bucket = newTokenBucketWithTimeProvider(rule.MaxCount, ns.timeProvider)

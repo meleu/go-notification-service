@@ -29,7 +29,7 @@ func (m *MockTimeProvider) Advance(duration time.Duration) {
 type NotificationTest struct {
 	testName     string
 	payloads     []NotificationPayload
-	rules        map[string]RateLimitRules
+	rules        map[string]RateLimitRule
 	wantSent     int
 	wantRejected int
 }
@@ -58,7 +58,7 @@ func TestNotificationService(t *testing.T) {
 				{"news", 123, "news 1"},
 				{"news", 123, "news 2"},
 			},
-			rules: map[string]RateLimitRules{
+			rules: map[string]RateLimitRule{
 				"news": {1, 24 * time.Hour},
 			},
 			wantSent:     1,
@@ -71,7 +71,7 @@ func TestNotificationService(t *testing.T) {
 				{"status", 123, "status update 2"},
 				{"status", 123, "status update 3"},
 			},
-			rules: map[string]RateLimitRules{
+			rules: map[string]RateLimitRule{
 				"status": {2, 1 * time.Minute},
 			},
 			wantSent:     2,
@@ -113,10 +113,9 @@ func TestStatusRateLimitWithTimeAdvancement(t *testing.T) {
 	t.Run(
 		"Status rule: 2 notifications per minute. Try 4 notifications, only the first 2 succeed. A 5th one comes after a minute and succeeds",
 		func(t *testing.T) {
-			// Setup
 			sender := &SpySender{}
 			mockTime := &MockTimeProvider{currentTime: time.Now()}
-			rules := map[string]RateLimitRules{
+			rules := map[string]RateLimitRule{
 				"status": {2, 1 * time.Minute},
 			}
 			service := NewNotificationServiceWithTimeProvider(sender, rules, mockTime)
