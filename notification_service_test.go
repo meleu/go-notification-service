@@ -51,10 +51,25 @@ func TestNotificationService(t *testing.T) {
 			wantSent:     1,
 			wantRejected: 1,
 		},
+		{
+			testName: "Status rule: 2 notifications per minute. Try 3 notifications, only the first 2 succeed",
+			payloads: []NotificationPayload{
+				{"status", 123, "status update 1"},
+				{"status", 123, "status update 2"},
+				{"status", 123, "status update 3"},
+			},
+			rules: map[string]RateLimitRules{
+				"status": {2, 1 * time.Minute},
+			},
+			wantSent:     2,
+			wantRejected: 1,
+		},
 	}
 
 	for _, nt := range notificationTests {
-		assertNotifications(t, nt)
+		t.Run(nt.testName, func(tt *testing.T) {
+			assertNotifications(tt, nt)
+		})
 	}
 }
 
