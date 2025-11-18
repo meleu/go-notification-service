@@ -13,9 +13,11 @@ func (s *SpySender) Send(payload NotificationPayload) {
 }
 
 type NotificationTest struct {
-	testName string
-	payloads []NotificationPayload
-	wantSent int
+	testName     string
+	payloads     []NotificationPayload
+	rules        []RateLimitRules
+	wantSent     int
+	wantRejected int
 }
 
 func TestNotificationService(t *testing.T) {
@@ -46,7 +48,7 @@ func TestNotificationService(t *testing.T) {
 func assertNotifications(t testing.TB, nt NotificationTest) {
 	t.Helper()
 	sender := &SpySender{}
-	service := NewNotificationService(sender)
+	service := NewNotificationService(sender, nt.rules)
 
 	for _, payload := range nt.payloads {
 		err := service.Notify(payload)
