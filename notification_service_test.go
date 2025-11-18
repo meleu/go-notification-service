@@ -130,7 +130,7 @@ func TestStatusRateLimitWithTimeAdvancement(t *testing.T) {
 			}
 
 			for _, payload := range payloads {
-				service.Notify(payload)
+				_ = service.Notify(payload)
 				// no assertions of sent/rejected notifications because
 				// such behavior is already validated in other tests.
 			}
