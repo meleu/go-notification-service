@@ -46,7 +46,7 @@ func TestNotificationService(t *testing.T) {
 				{"news", 123, "news 2"},
 			},
 			rules: map[string]RateLimitRules{
-				"news": {"news", 1, 24 * time.Hour},
+				"news": {1, 24 * time.Hour},
 			},
 			wantSent:     1,
 			wantRejected: 1,

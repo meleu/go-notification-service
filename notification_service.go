@@ -17,9 +17,8 @@ type NotificationPayload struct {
 }
 
 type RateLimitRules struct {
-	NotificationType string
-	MaxCount         int
-	WindowDuration   time.Duration
+	MaxCount       int
+	WindowDuration time.Duration
 }
 
 // tokenBucket holds the state for one user+notification type combination
