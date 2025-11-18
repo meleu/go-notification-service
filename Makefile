@@ -2,14 +2,14 @@
 
 .PHONY:fmt vet build
 
+test:
+	go test -v ./...
+
 fmt:
 	go fmt ./...
 
 vet: fmt
 	go vet ./...
-
-test: vet
-	go test ./...
 
 # there's nothing to build
 # build: vet

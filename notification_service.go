@@ -3,7 +3,7 @@
 // notification type and per user (userID) using a token bucket algorithm,
 // ensuring recipients are protected from receiving too many notifications
 // within specified time windows.
-package notificationpkg
+package notificationservice
 
 import (
 	"fmt"

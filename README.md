@@ -13,10 +13,10 @@ until "the bucket is refilled" with at least one token.
 
 ## Source Code
 
-The actual code is in the `pkg/` directory:
+The actual code is in these files:
 
 ```
-pkg
+.
 ├── notification_service.go
 ├── notification_service_test.go
 └── token_bucket.go
