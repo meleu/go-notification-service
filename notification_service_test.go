@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 )
 
 type SpySender struct {
@@ -15,7 +16,7 @@ func (s *SpySender) Send(payload NotificationPayload) {
 type NotificationTest struct {
 	testName     string
 	payloads     []NotificationPayload
-	rules        []RateLimitRules
+	rules        map[string]RateLimitRules
 	wantSent     int
 	wantRejected int
 }
@@ -38,6 +39,18 @@ func TestNotificationService(t *testing.T) {
 			},
 			wantSent: 3,
 		},
+		{
+			testName: "News rule: 1 notification per day. Try 2 notifications, only the 1st succeeds",
+			payloads: []NotificationPayload{
+				{"news", 123, "news 1"},
+				{"news", 123, "news 2"},
+			},
+			rules: map[string]RateLimitRules{
+				"news": {"news", 1, 24 * time.Hour},
+			},
+			wantSent:     1,
+			wantRejected: 1,
+		},
 	}
 
 	for _, nt := range notificationTests {
@@ -50,15 +63,20 @@ func assertNotifications(t testing.TB, nt NotificationTest) {
 	sender := &SpySender{}
 	service := NewNotificationService(sender, nt.rules)
 
+	gotRejected := 0
 	for _, payload := range nt.payloads {
 		err := service.Notify(payload)
 		if err != nil {
-			t.Fatalf("expected no error, got %v", err)
+			gotRejected++
 		}
 	}
 
 	gotSent := sender.Calls
 	if gotSent != nt.wantSent {
-		t.Errorf("expected %d send calls, got %d", gotSent, nt.wantSent)
+		t.Errorf("expected %d send calls, got %d", nt.wantSent, gotSent)
+	}
+
+	if gotRejected != nt.wantRejected {
+		t.Errorf("expected %d rejected, got %d", nt.wantRejected, gotRejected)
 	}
 }
