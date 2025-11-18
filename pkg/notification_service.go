@@ -1,3 +1,8 @@
+// Package notificationpkg provides a thread-safe notification service with
+// rate limiting capabilities. It enforces configurable rate limits per
+// notification type and per user (userID) using a token bucket algorithm,
+// ensuring recipients are protected from receiving too many notifications
+// within specified time windows.
 package notificationpkg
 
 import (
