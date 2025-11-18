@@ -1,6 +1,8 @@
 package main
 
-import "testing"
+import (
+	"testing"
+)
 
 type SpySender struct {
 	Calls int
@@ -10,44 +12,51 @@ func (s *SpySender) Send(payload NotificationPayload) {
 	s.Calls++
 }
 
-func TestNotificationService(t *testing.T) {
-	t.Run("send a single notification", func(t *testing.T) {
-		sender := &SpySender{}
-		payload := NotificationPayload{"news", 123, "news 1"}
+type NotificationTest struct {
+	testName string
+	payloads []NotificationPayload
+	wantSent int
+}
 
-		err := Notify(sender, payload)
+func TestNotificationService(t *testing.T) {
+	notificationTests := []NotificationTest{
+		{
+			testName: "send a single notification",
+			payloads: []NotificationPayload{
+				{"news", 123, "news 1"},
+			},
+			wantSent: 1,
+		},
+		{
+			testName: "send multiple notification types to the same user",
+			payloads: []NotificationPayload{
+				{"news", 123, "news 1"},
+				{"status", 123, "status update 1"},
+				{"marketing", 123, "buy now 1"},
+			},
+			wantSent: 3,
+		},
+	}
+
+	for _, nt := range notificationTests {
+		assertNotifications(t, nt)
+	}
+}
+
+func assertNotifications(t testing.TB, nt NotificationTest) {
+	t.Helper()
+	sender := &SpySender{}
+	service := NewNotificationService(sender)
+
+	for _, payload := range nt.payloads {
+		err := service.Notify(payload)
 		if err != nil {
 			t.Fatalf("expected no error, got %v", err)
 		}
+	}
 
-		wantSendCalls := 1
-		gotSendCalls := sender.Calls
-
-		if gotSendCalls != wantSendCalls {
-			t.Errorf("expected %d send calls, got %d", wantSendCalls, gotSendCalls)
-		}
-	})
-
-	t.Run("send multiple notification types to the same user", func(t *testing.T) {
-		sender := &SpySender{}
-		payloads := []NotificationPayload{
-			{"news", 123, "news 1"},
-			{"status", 123, "status update 1"},
-			{"marketing", 123, "buy now 1"},
-		}
-
-		for _, payload := range payloads {
-			err := Notify(sender, payload)
-			if err != nil {
-				t.Fatalf("expected no error, got %v", err)
-			}
-		}
-
-		wantSendCalls := 3
-		gotSendCalls := sender.Calls
-
-		if gotSendCalls != wantSendCalls {
-			t.Errorf("expected %d send calls, got %d", wantSendCalls, gotSendCalls)
-		}
-	})
+	gotSent := sender.Calls
+	if gotSent != nt.wantSent {
+		t.Errorf("expected %d send calls, got %d", gotSent, nt.wantSent)
+	}
 }
